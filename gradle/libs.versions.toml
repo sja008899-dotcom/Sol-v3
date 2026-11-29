@@ -1,0 +1,18 @@
+[versions]
+agp = "9.1.1"
+kotlin = "2.4.21"
+coroutines = "1.10.2"
+litertlm = "0.19.1"
+commonsCompress = "1.27.1"
+junit = "4.13.2"
+
+[libraries]
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
+commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+# Only declared (never applied) so the same Kotlin Gradle Plugin version as v2 is on the build classpath.
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

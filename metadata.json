@@ -1,0 +1,6 @@
+{
+  "name": "Sol",
+  "description": "Sol v3 is a lean, fully offline Persian (fa-IR, RTL) voice assistant for low-end Android phones: sherpa-onnx speech recognition (Shenava) and Piper TTS, rule-based Persian commands (time, Jalali date, timers, alarms, reminders, calls, SMS, calculator) and optional CPU-only LiteRT-LM chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Platform theme only: no AppCompat/Material dependency, fastest cold start on low-end phones. -->
+    <style name="Theme.Sol" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sol_midnight</item>
+        <item name="android:statusBarColor">@color/sol_midnight</item>
+        <item name="android:navigationBarColor">@color/sol_navy_surface</item>
+        <item name="android:colorAccent">@color/sol_cyan</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+    </style>
+</resources>
