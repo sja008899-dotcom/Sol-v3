@@ -19,6 +19,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("llm_enabled", true)
         set(v) = sp.edit().putBoolean("llm_enabled", v).apply()
 
+    /** Default Divar city slug (e.g. "tehran"); null = all of Iran. */
+    var divarCity: String?
+        get() = sp.getString("divar_city", null)
+        set(v) = sp.edit().putString("divar_city", v).apply()
+
     /** Selected model id per kind ("asr", "tts", "llm"). */
     fun selected(kind: String): String? = sp.getString("sel_$kind", null)
     fun select(kind: String, id: String?) = sp.edit().putString("sel_$kind", id).apply()

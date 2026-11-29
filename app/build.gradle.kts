@@ -10,8 +10,8 @@ android {
     applicationId = "com.aistudio.solassistant.kpvmqr"
     minSdk = 26
     targetSdk = 36
-    versionCode = 3
-    versionName = "3.0.0"
+    versionCode = 4
+    versionName = "3.1.0"
     // Galaxy A12 runs 64-bit Android; one ABI keeps the APK small.
     ndk { abiFilters += listOf("arm64-v8a") }
   }
@@ -70,5 +70,9 @@ dependencies {
   implementation(libs.litertlm.android)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.commons.compress)
+  // Video subtitle burn-in (hardware H.264 encode + GL text overlay).
+  implementation(libs.media3.transformer)
+  implementation(libs.media3.effect)
+  implementation(libs.media3.common)
   testImplementation(libs.junit)
 }

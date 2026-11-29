@@ -52,7 +52,7 @@ object PersianText {
         val out = ArrayList<String>(tokens.size)
         var i = 0
         while (i < tokens.size) {
-            if (!isNumberWord(tokens[i])) {
+            if (!startsNumber(tokens, i)) {
                 out += tokens[i]; i++; continue
             }
             var total = 0L
@@ -64,12 +64,14 @@ object PersianText {
                 val mul = MULTIPLIERS[tok]
                 when {
                     one != null -> current += one
+                    tok.isNotEmpty() && tok.all { it in '0'..'9' } && j + 1 < tokens.size && tokens[j + 1] in MULTIPLIERS ->
+                        current += tok.toLongOrNull() ?: break
                     mul != null -> { total += (if (current == 0L) 1L else current) * mul; current = 0L }
                     else -> break
                 }
                 j++
                 // "بیست و پنج": keep going only if "و" is followed by another number word.
-                if (j + 1 < tokens.size && tokens[j] == "و" && isNumberWord(tokens[j + 1]) &&
+                if (j + 1 < tokens.size && tokens[j] == "و" && startsNumber(tokens, j + 1) &&
                     tokens[j + 1] !in setOf("نیم", "ربع")
                 ) {
                     j++
@@ -82,4 +84,11 @@ object PersianText {
     }
 
     private fun isNumberWord(t: String) = t in ONES || t in MULTIPLIERS
+
+    /** A number word, or digits followed by a multiplier ("5 میلیون"). */
+    private fun startsNumber(tokens: List<String>, k: Int): Boolean {
+        val t = tokens[k]
+        return isNumberWord(t) ||
+            (t.isNotEmpty() && t.all { it in '0'..'9' } && k + 1 < tokens.size && tokens[k + 1] in MULTIPLIERS)
+    }
 }

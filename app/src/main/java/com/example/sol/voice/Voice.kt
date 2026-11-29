@@ -10,6 +10,7 @@ import android.media.MediaRecorder
 import com.example.sol.core.PersianText
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
@@ -145,6 +146,37 @@ class Asr(model: File, tokens: File) {
             stream.acceptWaveform(samples, SAMPLE_RATE)
             recognizer.decode(stream)
             PersianText.normalize(recognizer.getResult(stream).text)
+        } finally {
+            stream.release()
+        }
+    }
+
+    fun release() = recognizer.release()
+}
+
+/** Offline English ASR for video subtitles (Moonshine v2 via sherpa-onnx). */
+class EnAsr(encoder: File, decoder: File, tokens: File) {
+    private val recognizer = OfflineRecognizer(
+        null,
+        OfflineRecognizerConfig(
+            featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
+            modelConfig = OfflineModelConfig(
+                moonshine = OfflineMoonshineModelConfig(
+                    encoder = encoder.absolutePath,
+                    mergedDecoder = decoder.absolutePath,
+                ),
+                tokens = tokens.absolutePath,
+                numThreads = 4,
+            ),
+        ),
+    )
+
+    fun transcribe(samples: FloatArray): String {
+        val stream = recognizer.createStream()
+        return try {
+            stream.acceptWaveform(samples, SAMPLE_RATE)
+            recognizer.decode(stream)
+            recognizer.getResult(stream).text.trim()
         } finally {
             stream.release()
         }

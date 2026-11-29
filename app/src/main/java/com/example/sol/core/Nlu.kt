@@ -14,8 +14,18 @@ sealed interface Command {
     data class Call(val target: String) : Command
     data class Sms(val target: String, val body: String) : Command
     data class Calc(val expression: String, val result: Double) : Command
+    /** Online search: products (Torob + Digikala) or classified ads (Divar). */
+    data class Shop(
+        val query: String,
+        val sort: ShopSort = ShopSort.RELEVANT,
+        val maxToman: Long? = null,
+        val divar: Boolean = false,
+        val city: String? = null,
+    ) : Command
     data class Chat(val text: String) : Command
 }
+
+enum class ShopSort { RELEVANT, CHEAP, QUALITY, POPULAR }
 
 /**
  * Rule-based Persian intent parser. Small, deterministic and instant on a Cortex-A53 —
@@ -71,6 +81,7 @@ object Nlu {
             parseClock(t, now, preferNextOccurrence = false)?.let { (h, m, _) -> return Command.Alarm(h, m) }
         }
         parseCalc(t)?.let { return it }
+        parseShop(t)?.let { return it }
 
         if (TIME_Q.containsMatchIn(t) && !t.contains(Regex("\\d"))) return Command.Time
         if (DATE_Q.containsMatchIn(t)) {
@@ -187,6 +198,65 @@ object Nlu {
         if (leftovers.isNotEmpty()) return null
         val value = Calculator(tokens).evaluate() ?: return null
         return Command.Calc(tokens.joinToString(" "), value)
+    }
+
+    // ---- shopping / Divar ----
+    private val SHOP_VERB = Regex(
+        "(پیدا کن|پیدا کنی|پیداکن|بگرد|بگردی|جستجو کن|جست و جو کن|سرچ کن|نشونم بده|بهم نشون بده|نشان بده|" +
+            "می خوام بخرم|میخوام بخرم|می خواهم بخرم|برام بخر|بخرم|چند می ارزه|قیمتش چنده|قیمت چنده|قیمتش چقدره)",
+    )
+    private val CHEAP = Regex("(ارزان ترین|ارزونترین|ارزون ترین|ارزانترین|کمترین قیمت|ارزون|ارزان|اقتصادی)")
+    private val QUALITY = Regex("(با کیفیت ترین|باکیفیت ترین|بهترین کیفیت|با کیفیت|باکیفیت|بهترین|بهترینش)")
+    private val POPULAR = Regex(
+        "(بیشترین رضایت|بیشترین امتیاز|پرفروش ترین|پرفروشترین|محبوب ترین|پرطرفدار ترین|پرطرفدارترین|پر طرفدار|محبوب|پرفروش)",
+    )
+    private val MAX_PRICE = Regex(
+        "(?:زیر|کمتر از|تا سقف|حداکثر|ارزون تر از|ارزان تر از|تا) (\\d+(?:\\.\\d+)?) ?(میلیارد|میلیون|هزار)? ?(?:تومن|تومان|تومنی|تومانی)?",
+    )
+    private val CITIES = mapOf(
+        "تهران" to "tehran", "کرج" to "karaj", "مشهد" to "mashhad", "اصفهان" to "isfahan", "تبریز" to "tabriz",
+        "شیراز" to "shiraz", "اهواز" to "ahvaz", "قم" to "qom", "کرمانشاه" to "kermanshah", "ارومیه" to "urmia",
+        "رشت" to "rasht", "کرمان" to "kerman", "یزد" to "yazd", "همدان" to "hamedan", "اراک" to "arak",
+        "زاهدان" to "zahedan", "قزوین" to "qazvin", "ساری" to "sari", "بندرعباس" to "bandar-abbas",
+        "اردبیل" to "ardabil", "گرگان" to "gorgan", "زنجان" to "zanjan", "سنندج" to "sanandaj",
+    )
+    private val SHOP_FILLER = Regex(
+        "(^| )(برام|برای من|واسم|واسه من|یه|یک|یک دونه|رو|را|تو|توی|در|از|سایت|اپ|آگهی|آگهی های|آگهیهای|آگهی های|" +
+            "دیوار|ترب|دیجی کالا|دیجیکالا|بین|که|لطفا|لطفاً|و|با|شهر|اینترنت|اینترنتی|خرید|قیمت|بازار|هم|رو هم)(?= |$)",
+    )
+
+    fun citySlug(name: String): String? = CITIES[name]
+    fun cityName(slug: String): String? = CITIES.entries.firstOrNull { it.value == slug }?.key
+    val cityNames: List<String> get() = CITIES.keys.toList()
+
+    private fun parseShop(t: String): Command.Shop? {
+        val divar = t.contains("دیوار") || t.contains("آگهی") || t.contains("دست دوم")
+        val sort = when {
+            CHEAP.containsMatchIn(t) -> ShopSort.CHEAP
+            POPULAR.containsMatchIn(t) -> ShopSort.POPULAR
+            QUALITY.containsMatchIn(t) -> ShopSort.QUALITY
+            else -> ShopSort.RELEVANT
+        }
+        val shopping = SHOP_VERB.containsMatchIn(t) || divar || t.startsWith("قیمت ") ||
+            (sort != ShopSort.RELEVANT && MAX_PRICE.containsMatchIn(t))
+        if (!shopping || t.contains("شماره") || t.contains("مخاطب")) return null
+        val max = MAX_PRICE.find(t)?.let { m ->
+            val n = m.groupValues[1].toDouble()
+            val mul = when (m.groupValues[2]) {
+                "میلیارد" -> 1e9; "میلیون" -> 1e6; "هزار" -> 1e3
+                else -> if (n < 1000) 1e6 else 1.0 // "زیر ۵" in shopping talk means 5 million
+            }
+            (n * mul).toLong()
+        }
+        val city = if (divar) CITIES.keys.firstOrNull { Regex("(^| )$it( |$)").containsMatchIn(t) } else null
+        var q = t.replace(MAX_PRICE, " ").replace(SHOP_VERB, " ")
+            .replace(CHEAP, " ").replace(POPULAR, " ").replace(QUALITY, " ")
+            .replace(Regex("(دست دوم)"), if (divar) " " else " دست دوم ")
+        if (city != null) q = q.replace(Regex("(^| )$city( |$)"), " ")
+        repeat(2) { q = q.replace(SHOP_FILLER, " ") }
+        q = q.replace(Regex("[?؟!.,،]"), " ").replace(Regex("\\s+"), " ").trim().removePrefix("1 ")
+        if (q.length < 2) return null
+        return Command.Shop(q, sort, max, divar, city?.let { CITIES[it] })
     }
 
     fun fmt(d: Double): String =

@@ -21,6 +21,7 @@ enum class Kind(val key: String, val titleFa: String) {
     ASR("asr", "تشخیص گفتار"),
     TTS("tts", "صدای Sol"),
     LLM("llm", "مدل زبانی"),
+    EN_ASR("en_asr", "گفتار انگلیسی (ترجمهٔ ویدئو)"),
 }
 
 data class ModelSpec(
@@ -83,6 +84,16 @@ class ModelStore(private val context: Context, private val prefs: Prefs) {
                 "فایل gemma3-1b-it-int4.litertlm را دانلود و با «انتخاب فایل» وارد کنید.", 529,
             listOf("$HF/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm" to LLM_FILE),
             manualOnly = true,
+        ),
+        ModelSpec(
+            "moonshine-base-en", Kind.EN_ASR, "Moonshine Base انگلیسی (پیشنهادی)",
+            "برای زیرنویس ویدئو؛ دقیق؛ حدود ۲۵۰ مگ RAM هنگام پردازش.", 135,
+            listOf("$GH_ASR/sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2" to "archive.tar.bz2"),
+        ),
+        ModelSpec(
+            "moonshine-tiny-en", Kind.EN_ASR, "Moonshine Tiny انگلیسی (سریع)",
+            "سه برابر سریع‌تر، دقت کمتر برای صدای شلوغ.", 43,
+            listOf("$GH_ASR/sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2" to "archive.tar.bz2"),
         ),
     )
 
@@ -174,11 +185,16 @@ class ModelStore(private val context: Context, private val prefs: Prefs) {
         Kind.LLM -> File(dir(spec.id), LLM_FILE).length() > 0
         Kind.ASR -> File(dir(spec.id), "model.onnx").exists() && File(dir(spec.id), "tokens.txt").exists()
         Kind.TTS -> ttsFiles(spec.id) != null
+        Kind.EN_ASR -> enAsrFiles(spec.id).toList().all { it.exists() }
     }
 
     // ---- paths used by the engines ----
     fun asrFiles(id: String) = File(dir(id), "model.onnx") to File(dir(id), "tokens.txt")
     fun llmFile(id: String) = File(dir(id), LLM_FILE)
+
+    /** Moonshine v2: (encoder, merged decoder, tokens) */
+    fun enAsrFiles(id: String) =
+        Triple(File(dir(id), "encoder_model.ort"), File(dir(id), "decoder_model_merged.ort"), File(dir(id), "tokens.txt"))
 
     /** (model.onnx, tokens.txt, espeak-ng-data dir) */
     fun ttsFiles(id: String): Triple<File, File, File>? {
@@ -243,7 +259,7 @@ class ModelStore(private val context: Context, private val prefs: Prefs) {
             while (true) {
                 val entry = tar.nextEntry ?: break
                 val rel = entry.name.substringAfter('/', "")
-                if (rel.isEmpty() || entry.isDirectory) continue
+                if (rel.isEmpty() || entry.isDirectory || rel.startsWith("test_wavs")) continue
                 val fileName = rel.substringAfterLast('/')
                 // espeak-ng ships ~100 language dictionaries (17 MB); Persian (+English for mixed words) is enough.
                 if (fileName.endsWith("_dict") && fileName != "fa_dict" && fileName != "en_dict") continue
@@ -277,6 +293,7 @@ class ModelStore(private val context: Context, private val prefs: Prefs) {
 
     companion object {
         private const val HF = "https://huggingface.co"
+        private const val GH_ASR = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
         private const val GH_TTS = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models"
         const val LLM_FILE = "model.litertlm"
         private const val DONE_MARKER = ".installed"
