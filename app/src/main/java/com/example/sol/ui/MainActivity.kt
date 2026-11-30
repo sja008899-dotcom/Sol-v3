@@ -388,6 +388,13 @@ class MainActivity : Activity(), PermissionGate {
                 addView(pill("بازگشت", SURFACE) { showSettings(false) })
             })
             addView(text(ramInfo(), 13f, MUTED).apply { setPadding(0, dp(6), 0, dp(6)) })
+            val missing = graph.models.recommended.filter { states[it.id] != ModelState.Installed }
+            if (missing.isNotEmpty() && graph.models.recommended.none { states[it.id] is ModelState.Downloading }) {
+                val mb = missing.sumOf { it.sizeMb }
+                addView(pill("⬇ دانلود همهٔ مدل‌های پیشنهادی (${PersianText.faNum(mb)} مگابایت، با Wi-Fi)", CYAN, MIDNIGHT) {
+                    scope.launch { graph.models.downloadRecommended() }
+                })
+            }
 
             for (kind in Kind.entries) {
                 addView(section(kind.titleFa))
@@ -432,10 +439,6 @@ class MainActivity : Activity(), PermissionGate {
                     startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
                 })
             }
-            addView(pill("پاک‌سازی فایل‌های نسخهٔ قبل (Vosk، حافظه، مدل‌های قدیمی)", SURFACE) {
-                val freed = graph.models.cleanupLegacy() / (1024 * 1024)
-                toast("${PersianText.faNum(freed)} مگابایت آزاد شد")
-            })
             addView(text("Sol ${com.example.BuildConfig.VERSION_NAME} • گفتار و فرمان‌ها روی گوشی؛ فقط جست‌وجو و ترجمه آنلاین.", 12f, MUTED).apply {
                 setPadding(0, dp(16), 0, 0)
             })

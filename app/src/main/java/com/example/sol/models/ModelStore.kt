@@ -113,6 +113,18 @@ class ModelStore(private val context: Context, private val prefs: Prefs) {
 
     fun select(spec: ModelSpec) = prefs.select(spec.kind.key, spec.id)
 
+    /** One model per feature, best for a 3–4 GB phone (about 730 MB in total). */
+    val recommended = listOf("shenava-rizeh", "piper-amir", "qwen3-0.6b", "moonshine-base-en")
+        .map { id -> catalog.first { it.id == id } }
+
+    /** Downloads every recommended model that is missing, one after another (no split bandwidth). */
+    suspend fun downloadRecommended() {
+        for (spec in recommended) {
+            if (_states.value[spec.id] == ModelState.Installed || _states.value[spec.id] is ModelState.Downloading) continue
+            download(spec)
+        }
+    }
+
     private fun stateOnDisk(spec: ModelSpec): ModelState =
         if (isInstalled(spec.id)) ModelState.Installed else ModelState.Missing
 
@@ -277,19 +289,6 @@ class ModelStore(private val context: Context, private val prefs: Prefs) {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         } ?: uri.lastPathSegment.orEmpty()
-
-    /** Deletes files left by Sol v2 (Vosk, Room DB, old models…) — can free several GB. */
-    fun cleanupLegacy(): Long {
-        var freed = 0L
-        val keep = setOf("models")
-        context.filesDir.listFiles()?.filter { it.name !in keep }?.forEach { freed += sizeOf(it); it.deleteRecursively() }
-        context.cacheDir.listFiles()?.forEach { freed += sizeOf(it); it.deleteRecursively() }
-        context.getExternalFilesDir(null)?.listFiles()?.forEach { freed += sizeOf(it); it.deleteRecursively() }
-        context.databaseList().forEach { name -> context.getDatabasePath(name).let { freed += sizeOf(it); it.delete() } }
-        return freed
-    }
-
-    private fun sizeOf(f: File): Long = if (f.isDirectory) f.listFiles()?.sumOf { sizeOf(it) } ?: 0 else f.length()
 
     companion object {
         private const val HF = "https://huggingface.co"

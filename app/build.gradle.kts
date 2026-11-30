@@ -7,11 +7,11 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.solassistant.kpvmqr"
+    applicationId = "ir.sol.assistant"
     minSdk = 26
     targetSdk = 36
-    versionCode = 4
-    versionName = "3.1.0"
+    versionCode = 5
+    versionName = "3.2.0"
     // Galaxy A12 runs 64-bit Android; one ABI keeps the APK small.
     ndk { abiFilters += listOf("arm64-v8a") }
   }

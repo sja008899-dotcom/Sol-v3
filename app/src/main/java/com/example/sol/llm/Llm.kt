@@ -27,7 +27,7 @@ import java.util.concurrent.TimeoutException
 
 /**
  * On-device chat with LiteRT-LM, CPU only.
- * The Galaxy A12's PowerVR GE8320 has no usable OpenCL path for LiteRT, which is exactly why v2 hung
+ * The Galaxy A12's PowerVR GE8320 has no usable OpenCL path for LiteRT, which is why a GPU backend hangs
  * on "در حال بارگذاری… GPU". CPU is predictable; we bound every blocking step with a timeout and
  * free the ~0.6–1 GB of RAM after a few idle minutes.
  */
